@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <h2>News Sources</h2>
+        {% for category, sources in sources.items() %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="h5 mb-0">{{ category|title }}</h3>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    {% for source in sources %}
+                    <li class="list-group-item">
+                        <strong>{{ source.name }}</strong>
+                        <br>
+                        <small class="text-muted">{{ source.url }}</small>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="col-md-6">
+        <h2>Keywords</h2>
+        {% for category, keywords in keywords.items() %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="h5 mb-0">{{ category|title }}</h3>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    {% for keyword in keywords %}
+                    <span class="badge bg-primary">{{ keyword }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <h2 class="mt-4">Filter Settings</h2>
+        <div class="card">
+            <div class="card-body">
+                <p><strong>Date Range:</strong> {{ filter_options.date_range.default }}</p>
+                <p><strong>Minimum Word Count:</strong> {{ filter_options.min_word_count.value }}</p>
+                <p><strong>Excluded Keywords:</strong></p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for keyword in filter_options.exclude_keywords.keywords %}
+                    <span class="badge bg-danger">{{ keyword }}</span>
+                    {% endfor %}
+                </div>
+                <p class="mt-2"><strong>Language:</strong> {{ filter_options.language.default }}</p>
+            </div>
+        </div>
+
+        <h2 class="mt-4">Email Settings</h2>
+        <div class="card">
+            <div class="card-body">
+                <p><strong>Schedule:</strong> {{ email_config.schedule }}</p>
+                <p><strong>Time:</strong> {{ email_config.time }}</p>
+                <p><strong>Max Articles:</strong> {{ email_config.max_articles }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
