@@ -1,0 +1,48 @@
+# The settings of the digest. `newsdigest init` makes a copy that you can change.
+
+[digest]
+title = "תקציר החדשות"
+hours = 24           # Only stories from the last day.
+per_category = 12    # At most this many stories of each category in the email.
+exclude = ["פרסומת", "תוכן שיווקי", "sponsored", "advertisement"]
+
+[email]
+server = "smtp.gmail.com"
+port = 465
+time = "08:00"       # When `newsdigest schedule` sends the email.
+days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+
+# Every category has feeds. With `keywords`, only stories that have one of them are kept.
+
+[categories.news]
+title = "חדשות"
+feeds = [
+    { name = "ynet", url = "https://www.ynet.co.il/Integration/StoryRss2.xml" },
+    { name = "וואלה", url = "https://rss.walla.co.il/feed/1" },
+    { name = "הארץ", url = "https://www.haaretz.co.il/srv/rss---feedly" },
+    { name = "מעריב", url = "https://www.maariv.co.il/Rss/RssFeedsMivzakiChadashot" },
+    { name = "סרוגים", url = "https://www.srugim.co.il/feed" },
+]
+
+[categories.business]
+title = "כלכלה"
+feeds = [
+    { name = "גלובס", url = "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=2" },
+    { name = "TheMarker", url = "https://www.themarker.com/srv/tm-all-articles" },
+    { name = "ynet כלכלה", url = "https://www.ynet.co.il/Integration/StoryRss6.xml" },
+]
+
+[categories.technology]
+title = "טכנולוגיה"
+feeds = [
+    { name = "גיקטיים", url = "https://www.geektime.co.il/feed/" },
+    { name = "גלובס טכנולוגיה", url = "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=594" },
+]
+
+[categories.english]
+title = "English"
+feeds = [
+    { name = "Haaretz", url = "https://www.haaretz.com/srv/haaretz-latest-headlines" },
+    { name = "Israel National News", url = "https://www.israelnationalnews.com/Rss.aspx" },
+    { name = "All Israel News", url = "https://allisrael.com/feed" },
+]
