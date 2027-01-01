@@ -41,6 +41,22 @@ nav a:hover { color: var(--blue); }
 nav a[aria-current] { border-color: var(--blue); font-weight: 600; }
 nav span { color: var(--soft); font-size: 13px; font-weight: 400; }
 
+.topics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; }
+.topics a, .topics button {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  font-size: 14px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.topics a:hover, .topics button:hover { border-color: var(--blue); }
+.topics a[aria-current] { border-color: var(--blue); color: var(--blue); font-weight: 600; }
+.topics a span { color: var(--blue); font-weight: 600; }
+.topics button { border-style: dashed; color: var(--blue); }
+
 article {
   display: grid;
   grid-template-columns: 104px 1fr 40px;

@@ -4,9 +4,10 @@ import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, url_for
 
-from .digest import Section, Topic, build
+from . import atom
+from .digest import Section, Topic, build, search
 from .feeds import Result, read_all
 from .library import Library
 from .settings import Settings
@@ -57,6 +58,11 @@ def ago(then: datetime, now: datetime) -> str:
     return {1: "אתמול", 2: "לפני יומיים"}.get(days, f"לפני {days} ימים")
 
 
+def unique(topics: list[Topic]) -> list[Topic]:
+    """Without the ones that are in two categories."""
+    return list({topic.story.link: topic for topic in topics}.values())
+
+
 def create_app(settings: Settings, library: Library, fetch: Callable = read_all) -> Flask:
     app = Flask(__name__)
     news = News(settings, fetch)
@@ -79,18 +85,37 @@ def create_app(settings: Settings, library: Library, fetch: Callable = read_all)
             topics = [t for s in sections if chosen in ("", s.key) for t in s.topics]
             topics.sort(key=lambda topic: topic.story.published, reverse=True)
         if query:
-            found = query.lower()
-            topics = [
-                t
-                for t in topics
-                if found in f"{t.story.title} {t.story.summary} {t.story.source}".lower()
-            ]
+            topics = search(topics, query)
+        everything = unique([t for s in sections for t in s.topics])
+        unread = {
+            term: sum(t.story.link not in library.read for t in search(everything, term))
+            for term in library.followed
+        }
         now = datetime.now(UTC)
         return render_template(
             "page.html",
             title=settings.title, sections=sections, topics=topics, chosen=chosen, query=query,
             library=library, failed=news.failed, ago=lambda then: ago(then, now), at=news.at,
+            unread=unread,
         )
+
+    @app.get("/feed.xml")
+    def feed():
+        sections = news.get()
+        chosen, query = request.args.get("category", ""), request.args.get("q", "").strip()
+        names = [s.title for s in sections if s.key == chosen]
+        if chosen and not names:
+            abort(404)
+        topics = unique([t for s in sections if chosen in ("", s.key) for t in s.topics])
+        title = ", ".join([settings.title, *names, *([query] if query else [])])
+        made = atom.write(title, search(topics, query), datetime.now(UTC), request.url)
+        return Response(made, mimetype="application/atom+xml")
+
+    @app.post("/follow")
+    def follow():
+        topic = request.form.get("topic", "")
+        now_followed = library.toggle_followed(topic)
+        return redirect(url_for("page", q=topic if now_followed else None))
 
     @app.post("/refresh")
     def refresh():

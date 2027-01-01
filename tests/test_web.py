@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
+import feedparser
 import pytest
 
-from newsdigest import settings
+from newsdigest import atom, settings
+from newsdigest.digest import Topic
 from newsdigest.feeds import Result, Story
 from newsdigest.library import Library
 from newsdigest.web import ago, create_app
@@ -78,3 +80,39 @@ def test_ago():
     assert [ago(now - timedelta(minutes=m), now) for m in times] == [
         "עכשיו", "לפני דקה", "לפני 30 דקות", "לפני שעה", "לפני 5 שעות", "אתמול", "לפני יומיים",
     ]
+
+
+def test_followed_topics_show_what_is_unread(client, library):
+    assert "מעקב אחרי ״<bdi>rain</bdi>״" in client.get("/?q=rain").text
+    client.post("/follow", data={"topic": " rain "})
+    assert Library(library.path).followed == ["rain"]
+    assert "1 שלא נקראו" in client.get("/").text
+    client.post("/read", data={"link": "https://a/2"})
+    assert "שלא נקראו" not in client.get("/").text
+    client.post("/follow", data={"topic": "RAIN"})
+    assert library.followed == []
+
+
+def test_following_has_limits(library):
+    assert not library.toggle_followed("  ")
+    for i in range(40):
+        library.toggle_followed(f"{i} " + "x" * 100)
+    assert len(library.followed) == 30
+    assert max(map(len, library.followed)) == 60
+
+
+def test_feed(client):
+    answer = client.get("/feed.xml?q=bridge")
+    assert answer.mimetype == "application/atom+xml"
+    read = feedparser.parse(answer.data)
+    assert read.feed.title == "News digest, bridge"
+    assert [e.link for e in read.entries] == ["https://a/1"]
+    assert len(feedparser.parse(client.get("/feed.xml?category=news").data).entries) == 2
+    assert client.get("/feed.xml?category=nothing").status_code == 404
+
+
+def test_a_feed_survives_strange_characters():
+    now = datetime(2026, 5, 4, 12, tzinfo=UTC)
+    topic = Topic(Story("A\x00\x0b & <b>", "https://a/?x=1&y=2", "A", now, "\ufffe ok"))
+    entry = feedparser.parse(atom.write("News", [topic], now, "urn:x")).entries[0]
+    assert (entry.link, entry.summary) == ("https://a/?x=1&y=2", "ok")

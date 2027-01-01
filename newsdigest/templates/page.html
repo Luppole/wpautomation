@@ -6,6 +6,7 @@
 <title>{{ title }}</title>
 <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="alternate" type="application/atom+xml" title="{{ title }}" href="{{ url_for('feed') }}">
 <script src="{{ url_for('static', filename='page.js') }}" defer></script>
 </head>
 <body>
@@ -28,6 +29,19 @@
   {% for section in sections %}{{ tab(section.key, section.title, section.topics|length) }}{% endfor %}
   {{ tab('saved', 'שמורים', library.saved|length) }}
 </nav>
+{% if library.followed or query %}
+<div class="topics">
+  {% for term in library.followed %}
+  <a href="{{ url_for('page', q=term) }}"{% if query|lower == term|lower and not chosen %} aria-current="page"{% endif %}><bdi>{{ term }}</bdi>{% if unread[term] %} <span aria-label="{{ unread[term] }} שלא נקראו">{{ unread[term] }}</span>{% endif %}</a>
+  {% endfor %}
+  {% if query %}
+  <form action="{{ url_for('follow') }}" method="post">
+    <input type="hidden" name="topic" value="{{ query }}">
+    <button>{{ 'הפסקת המעקב אחרי' if library.follows(query) else 'מעקב אחרי' }} ״<bdi>{{ query }}</bdi>״</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 <main>
   {% for topic in topics %}
   {% set story = topic.story %}
@@ -53,8 +67,11 @@
   </p>
   {% endfor %}
 </main>
+<footer>
+<a href="{{ url_for('feed', category=chosen if chosen != 'saved' else none, q=query or none) }}">פיד לקורא חדשות</a>
 {% if failed %}
-<footer>לא התקבלו כתבות מ־{% for result in failed %}<bdi title="{{ result.problem }}">{{ result.feed.name }}</bdi>{{ ', ' if not loop.last }}{% endfor %}</footer>
+<p>לא התקבלו כתבות מ־{% for result in failed %}<bdi title="{{ result.problem }}">{{ result.feed.name }}</bdi>{{ ', ' if not loop.last }}{% endfor %}</p>
 {% endif %}
+</footer>
 </body>
 </html>
