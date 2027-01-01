@@ -1,0 +1,13 @@
+{{ title }}
+{{ now.strftime('%d.%m.%Y') }}
+{% for section in sections %}
+
+== {{ section.title }} ==
+{% for topic in section.topics %}
+
+{{ topic.story.title|safe }}
+{{ topic.story.source|safe }}{% for other in topic.also %}, {{ other.source|safe }}{% endfor %}
+
+{{ topic.story.link|safe }}
+{% endfor %}
+{% endfor %}

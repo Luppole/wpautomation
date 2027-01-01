@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;color:#1c2024;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+<tr><td dir="auto" style="padding-bottom:16px;border-bottom:3px solid #0b57a4">
+<div style="font-size:26px;font-weight:bold">{{ title }}</div>
+<div style="font-size:14px;color:#596068">{{ now.strftime('%d.%m.%Y') }}</div>
+</td></tr>
+{% for section in sections %}
+<tr><td dir="auto" style="padding:28px 0 4px;font-size:18px;font-weight:bold;color:#0b57a4">{{ section.title }}</td></tr>
+{% for topic in section.topics %}
+<tr><td dir="auto" style="padding:12px 0;border-bottom:1px solid #e2e5e9">
+<a href="{{ topic.story.link }}" style="font-size:17px;line-height:1.35;font-weight:bold;color:#1c2024;text-decoration:none">{{ topic.story.title }}</a>
+{% if topic.story.summary %}
+<div style="padding-top:4px;font-size:14px;line-height:1.5;color:#3d444b">{{ topic.story.summary }}</div>
+{% endif %}
+<div style="padding-top:4px;font-size:13px;color:#596068">{{ topic.story.source }}{% for other in topic.also %} · <a href="{{ other.link }}" style="color:#0b57a4">{{ other.source }}</a>{% endfor %}</div>
+</td></tr>
+{% endfor %}
+{% endfor %}
+</table>
+</td></tr></table>
+</body>
+</html>

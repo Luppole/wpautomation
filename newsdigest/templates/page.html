@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='page.js') }}" defer></script>
+</head>
+<body>
+<header>
+  <h1>{{ title }}</h1>
+  <form action="{{ url_for('page') }}" role="search">
+    {% if chosen %}<input type="hidden" name="category" value="{{ chosen }}">{% endif %}
+    <input type="search" name="q" value="{{ query }}" placeholder="חיפוש" aria-label="חיפוש בכותרות">
+  </form>
+  <form action="{{ url_for('refresh') }}" method="post">
+    <input type="hidden" name="category" value="{{ chosen }}">
+    <button>רענון</button>
+  </form>
+</header>
+<nav aria-label="קטגוריות">
+  {% macro tab(key, name, count) %}
+  <a href="{{ url_for('page', category=key or none, q=query or none) }}"{% if chosen == key %} aria-current="page"{% endif %}>{{ name }} <span>{{ count }}</span></a>
+  {% endmacro %}
+  {{ tab('', 'הכול', sections|sum(attribute='topics', start=[])|length) }}
+  {% for section in sections %}{{ tab(section.key, section.title, section.topics|length) }}{% endfor %}
+  {{ tab('saved', 'שמורים', library.saved|length) }}
+</nav>
+<main>
+  {% for topic in topics %}
+  {% set story = topic.story %}
+  <article class="{{ 'read' if story.link in library.read }}">
+    <div class="when"><time datetime="{{ story.published.isoformat() }}">{{ ago(story.published) }}</time></div>
+    <div class="story">
+      <h2 dir="auto"><a href="{{ story.link }}" target="_blank" rel="noopener noreferrer">{{ story.title }}</a></h2>
+      {% if story.summary %}<p dir="auto">{{ story.summary }}</p>{% endif %}
+      <div class="from">{{ story.source }}{% if topic.also %}<span> · גם ב־{% for other in topic.also %}<a href="{{ other.link }}" target="_blank" rel="noopener noreferrer">{{ other.source }}</a>{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</div>
+    </div>
+    <form action="{{ url_for('save') }}" method="post" class="save">
+      <input type="hidden" name="link" value="{{ story.link }}">
+      <button aria-pressed="{{ 'true' if story.link in library.saved else 'false' }}" aria-label="שמירה: {{ story.title }}" title="שמירה">
+        <svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12v16l-6-4.5-6 4.5z"/></svg>
+      </button>
+    </form>
+  </article>
+  {% else %}
+  <p class="empty">
+    {% if query %}אין כתבות עם ״{{ query }}״. <a href="{{ url_for('page', category=chosen or none) }}">ניקוי החיפוש</a>
+    {% elif chosen == 'saved' %}עוד לא שמרת כתבות. לחיצה על הסימנייה שליד כתבה תוסיף אותה לכאן.
+    {% else %}אין כתבות מהשעות האחרונות.{% endif %}
+  </p>
+  {% endfor %}
+</main>
+{% if failed %}
+<footer>לא התקבלו כתבות מ־{% for result in failed %}<bdi title="{{ result.problem }}">{{ result.feed.name }}</bdi>{{ ', ' if not loop.last }}{% endfor %}</footer>
+{% endif %}
+</body>
+</html>
