@@ -9,6 +9,8 @@ from pathlib import Path
 from .feeds import Story
 
 KEEP_READ = 5000
+MOST_FOLLOWED = 30
+LONGEST_TOPIC = 60
 
 
 def default_path() -> Path:
@@ -32,6 +34,7 @@ class Library:
             item["link"]: Story(**{**item, "published": datetime.fromisoformat(item["published"])})
             for item in data.get("saved", [])
         }
+        self.followed: list[str] = list(data.get("followed", []))
 
     def mark_read(self, link: str) -> None:
         with self.lock:
@@ -51,10 +54,26 @@ class Library:
             self._write()
             return story.link in self.saved
 
+    def toggle_followed(self, topic: str) -> bool:
+        """Follows a topic or stops. True when it is followed now. Upper case doesn't matter."""
+        topic = " ".join(topic.split())[:LONGEST_TOPIC]
+        with self.lock:
+            others = [t for t in self.followed if t.lower() != topic.lower()]
+            add = len(others) == len(self.followed) and bool(topic)
+            if add and len(others) >= MOST_FOLLOWED:
+                return False
+            self.followed = [*others, topic] if add else others
+            self._write()
+            return add
+
+    def follows(self, topic: str) -> bool:
+        return topic.lower() in (t.lower() for t in self.followed)
+
     def _write(self) -> None:
         saved = [{**vars(s), "published": s.published.isoformat()} for s in self.saved.values()]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fresh = self.path.with_suffix(".new")
-        text = json.dumps({"read": list(self.read), "saved": saved}, ensure_ascii=False, indent=1)
+        data = {"read": list(self.read), "saved": saved, "followed": self.followed}
+        text = json.dumps(data, ensure_ascii=False, indent=1)
         fresh.write_text(text, encoding="utf-8")
         fresh.replace(self.path)
