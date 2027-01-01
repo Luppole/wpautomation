@@ -1,64 +1,91 @@
-# Personalized News Digest Generator
+# News digest
 
-A Python application that creates personalized news digests from your favorite sources and delivers them via email.
+Reads 13 Israeli news feeds at once and puts them on one page, without the repeats and the ads. It can also email you the day's stories every morning.
 
-## Features
+![A Hebrew news page with six stories, tabs for categories, a search box and bookmarks](docs/page.png)
 
-- Fetch news from multiple RSS feeds and websites
-- Filter articles based on keywords and topics
-- Generate a beautifully formatted HTML digest
-- Send digests via email on a schedule
-- Support for multiple news sources
-- Customizable filtering rules
+*The stories in this picture are made up.*
 
-## Setup
+## What it does
 
-1. Clone this repository
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Create a `.env` file with your email settings:
-   ```
-   EMAIL_SENDER=your_email@gmail.com
-   EMAIL_PASSWORD=your_app_password
-   EMAIL_RECIPIENT=recipient@email.com
-   ```
+- Reads all feeds at the same time, in two or three seconds
+- **Shows every story once.** When several sites write about the same thing, you get one headline with links to the others
+- Tabs for news, business, technology and English, with search
+- Saves stories for later and remembers which ones you read
+- Sends a daily email that starts with the stories that most sites have
+- Filters by age, by keywords you want, and by words you don't
+- Works in Hebrew and English, in light and dark, and on a phone
 
-## Configuration
+## Install
 
-Edit `config.py` to:
-- Add your preferred news sources
-- Set up filtering keywords
-- Configure digest schedule
-- Customize email settings
+You need Python 3.11 or newer.
 
-## Usage
-
-Run the main script:
 ```bash
-python news_digest.py
+git clone https://github.com/Luppole/wpautomation.git
+cd wpautomation
+pip install .
 ```
 
-For scheduled delivery, use:
+## Use it
+
 ```bash
-python news_digest.py --schedule daily
+newsdigest web                       # the page above, at http://127.0.0.1:8090
+newsdigest show                      # the headlines in the terminal
+newsdigest show technology           # only one category
+newsdigest check                     # which feeds work right now
 ```
 
-## Project Structure
+For the email, copy `.env.example` to `.env` and fill in your address and password. Gmail needs an [app password](https://myaccount.google.com/apppasswords).
 
-- `news_digest.py`: Main script
-- `config.py`: Configuration settings
-- `news_fetcher.py`: News fetching utilities
-- `email_sender.py`: Email delivery functionality
-- `templates/`: HTML templates for digest formatting
+```bash
+newsdigest send --preview mail.html  # look at it first
+newsdigest send                      # send it now
+newsdigest schedule                  # keep running and send it every morning
+```
 
-## Requirements
+## Choose your own feeds
 
-- Python 3.8+
-- Gmail account (for sending emails)
-- Internet connection
+`newsdigest init` writes a `newsdigest.toml` in the current folder. It has all the settings:
+
+```toml
+[digest]
+title = "My news"
+hours = 24                       # only stories from the last day
+per_category = 12                # at most this many per category in the email
+exclude = ["sponsored"]          # leave out stories with these words
+
+[email]
+time = "08:00"
+days = ["sun", "mon", "tue", "wed", "thu"]
+
+[categories.space]
+title = "Space"
+keywords = ["nasa", "launch"]    # optional: only stories with one of these
+feeds = [
+    { name = "NASA", url = "https://www.nasa.gov/feed/" },
+]
+```
+
+## How it works
+
+| File | What it does |
+| --- | --- |
+| `feeds.py` | Downloads the feeds and turns them into clean stories |
+| `digest.py` | Filters them and finds headlines about the same story |
+| `web.py` | The page |
+| `mail.py` | The email and when it is due |
+| `library.py` | The stories you read and saved |
+
+Two headlines are about the same story when they share enough words. Hebrew glues short words like "in" and "the" to the next word, so the first letter is dropped from words where it can be one of those before they are compared. It is a simple rule that prefers to miss a match over joining two different stories.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check .
+```
 
 ## License
 
-MIT 
+MIT
