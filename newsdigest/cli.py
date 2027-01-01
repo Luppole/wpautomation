@@ -7,8 +7,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import mail, settings
-from .digest import build, highlights
+from . import atom, mail, settings
+from .digest import build, followed_first, highlights
 from .feeds import read_all
 from .library import Library
 
@@ -24,24 +24,37 @@ def parser() -> argparse.ArgumentParser:
     show.add_argument("category", nargs="?", help="only this category")
     send = commands.add_parser("send", help="email the digest now")
     send.add_argument("--preview", type=Path, metavar="FILE", help="write it to a file instead")
+    feed = commands.add_parser("feed", help="write the digest as a feed for a feed reader")
+    feed.add_argument("file", type=Path)
+    feed.add_argument("--category", help="only this category")
+    follow = commands.add_parser("follow", help="follow a topic, or stop following it")
+    follow.add_argument("topic", nargs="*", help="leave it out to see what you follow")
     commands.add_parser("schedule", help="keep running and email the digest at the set time")
     commands.add_parser("check", help="see which feeds work")
     commands.add_parser("init", help="make a newsdigest.toml that you can change")
     return main
 
 
-def sections(chosen: settings.Settings, now: datetime):
+def all_sections(chosen: settings.Settings, now: datetime):
     results = read_all(chosen.categories, now)
     for result in results:
         if result.problem:
             print(f"No stories from {result.feed.name}: {result.problem}", file=sys.stderr)
-    return highlights(build(results, chosen, now), chosen.per_category)
+    return build(results, chosen, now)
 
 
-def show(chosen: settings.Settings, only: str | None) -> int:
+def sections(chosen: settings.Settings, now: datetime):
+    return highlights(all_sections(chosen, now), chosen.per_category)
+
+
+def need_category(chosen: settings.Settings, only: str | None) -> None:
     keys = [category.key for category in chosen.categories]
     if only and only not in keys:
         raise settings.SettingsError(f"There is no category {only}. Choose from {', '.join(keys)}.")
+
+
+def show(chosen: settings.Settings, only: str | None) -> int:
+    need_category(chosen, only)
     for section in sections(chosen, datetime.now(UTC)):
         if only in (None, section.key):
             print(f"\n{section.title}")
@@ -51,10 +64,35 @@ def show(chosen: settings.Settings, only: str | None) -> int:
     return 0
 
 
+def feed(chosen: settings.Settings, file: Path, only: str | None) -> int:
+    need_category(chosen, only)
+    now = datetime.now(UTC)
+    wanted = [s for s in all_sections(chosen, now) if only in (None, s.key)]
+    # A story can be in two categories, but only once in a feed.
+    topics = {topic.story.link: topic for section in wanted for topic in section.topics}
+    title = f"{chosen.title}, {wanted[0].title}" if only else chosen.title
+    address = f"urn:newsdigest:{only or 'all'}"
+    file.write_bytes(atom.write(title, list(topics.values()), now, address))
+    print(f"Wrote {len(topics)} stories to {file}.")
+    return 0
+
+
+def follow(topic: str, library: Library) -> int:
+    if topic:
+        now_followed = library.toggle_followed(topic)
+        print(f"You {'follow' if now_followed else 'do not follow'} {topic} now.")
+    print("\n".join(f"  {t}" for t in library.followed) or "You don't follow any topics yet.")
+    return 0
+
+
 def send(chosen: settings.Settings, preview: Path | None = None) -> int:
     nobody = mail.Account("you@example.com", "", ("you@example.com",))
     to = nobody if preview else mail.account()
-    found = sections(chosen, datetime.now(UTC))
+    # Read again for every email, because topics can change while `schedule` runs.
+    every = all_sections(chosen, datetime.now(UTC))
+    found = highlights(
+        followed_first(every, Library().followed, "הנושאים שלך"), chosen.per_category
+    )
     if not found:
         print("There are no stories to send.", file=sys.stderr)
         return 1
@@ -115,12 +153,16 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         if options.command == "init":
             return init()
+        if options.command == "follow":
+            return follow(" ".join(options.topic), Library())
         chosen = settings.load(options.settings)
         match options.command:
             case "web":
                 return web(chosen, options.port)
             case "show":
                 return show(chosen, options.category)
+            case "feed":
+                return feed(chosen, options.file, options.category)
             case "send":
                 return send(chosen, options.preview)
             case "schedule":
