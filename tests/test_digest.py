@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from newsdigest import settings
-from newsdigest.digest import alike, build, group, highlights, words
+from newsdigest.digest import Section, alike, build, followed_first, group, highlights, words
 from newsdigest.feeds import Result, Story
 
 NOW = datetime(2026, 5, 4, 12, tzinfo=UTC)
@@ -88,3 +88,17 @@ def test_wrong_settings_are_explained(data):
 
 def test_the_settings_that_come_with_it_are_right():
     assert len(settings.load(settings.DEFAULT).categories) == 4
+
+
+def test_followed_topics_come_first_and_only_once():
+    bridge, rain = story("Bridge opens", hours=3), story("Rain in Haifa", hours=1)
+    other = story("Bridge closes", hours=2)
+    sections = [
+        Section("news", "News", group([bridge, rain])),
+        Section("local", "Local", group([bridge, other])),
+    ]
+    found = followed_first(sections, ["bridge", "opens"], "Yours")
+    assert [s.title for s in found] == ["Yours", "News", "Local"]
+    assert [t.story for t in found[0].topics] == [other, bridge]
+    assert [[t.story for t in s.topics] for s in found[1:]] == [[rain], []]
+    assert followed_first(sections, ["snow"], "Yours") == sections

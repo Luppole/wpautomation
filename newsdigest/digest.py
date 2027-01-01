@@ -87,6 +87,35 @@ def build(results: list[Result], settings: Settings, now: datetime) -> list[Sect
     return sections
 
 
+def search(topics: list[Topic], term: str) -> list[Topic]:
+    """The topics with this text in the headline, the summary or the name of the site."""
+    term = term.lower()
+    return [
+        t for t in topics if term in f"{t.story.title} {t.story.summary} {t.story.source}".lower()
+    ]
+
+
+def followed_first(sections: list[Section], terms: list[str], title: str) -> list[Section]:
+    """A section with the stories about followed topics, which then leave the other sections."""
+    links = {
+        topic.story.link
+        for section in sections
+        for term in terms
+        for topic in search(section.topics, term)
+    }
+    chosen, seen, others = [], set(), []
+    for section in sections:
+        for topic in section.topics:
+            # The same story can be in two categories.
+            if topic.story.link in links - seen:
+                seen.add(topic.story.link)
+                chosen.append(topic)
+        left = [topic for topic in section.topics if topic.story.link not in links]
+        others.append(Section(section.key, section.title, left))
+    chosen.sort(key=lambda topic: topic.story.published, reverse=True)
+    return [Section("followed", title, chosen), *others] if chosen else others
+
+
 def highlights(sections: list[Section], limit: int) -> list[Section]:
     """For the email: stories that several sites have come first, then the newest ones."""
     return [
